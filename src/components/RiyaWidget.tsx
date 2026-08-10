@@ -6,8 +6,8 @@ import { RiyaStatus } from "@/lib/session-script";
 const STATUS_COPY: Record<RiyaStatus, string> = {
   idle: "Idle",
   listening: "Listening",
-  processing: "Structuring",
-  alerting: "Flagged",
+  processing: "Processing",
+  alerting: "Alerting",
 };
 
 const STATUS_COLOR: Record<RiyaStatus, string> = {
@@ -17,42 +17,60 @@ const STATUS_COLOR: Record<RiyaStatus, string> = {
   alerting: "var(--riya-alert)",
 };
 
+const STATUS_DETAIL: Record<RiyaStatus, string> = {
+  idle: "Ready",
+  listening: "Listening to conversation",
+  processing: "Structuring patient data",
+  alerting: "Critical finding detected",
+};
+
 export function RiyaWidget({ status }: { status: RiyaStatus }) {
   const color = STATUS_COLOR[status];
 
   return (
-    <div
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-full border border-hairline bg-surface-1/90 py-2 pl-2 pr-4 shadow-[0_8px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="relative flex h-11 w-11 items-center justify-center">
-        {/* Ambient rings — breathe when idle/listening, tighten when processing, pulse sharply on alert */}
-        <AnimatePresence>
-          {status !== "idle" && (
-            <motion.span
-              key={`ring-${status}`}
-              initial={{ opacity: 0.55, scale: 0.6 }}
-              animate={{
-                opacity: [0.5, 0, 0.5],
-                scale: status === "alerting" ? [0.7, 1.5, 0.7] : [0.7, 1.35, 0.7],
-              }}
-              exit={{ opacity: 0 }}
-              transition={{
-                duration: status === "alerting" ? 0.9 : status === "processing" ? 1.1 : 1.8,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="absolute inset-0 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-          )}
-        </AnimatePresence>
+    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#101417]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+      {/* RIYA indicator */}
+      <div className="relative flex h-8 w-8 items-center justify-center">
+        {/* Ambient rings */}
+        {status !== "idle" && (
+          <motion.span
+            key={`ring-${status}`}
+            initial={{ opacity: 0.55, scale: 0.6 }}
+            animate={{
+              opacity: [0.5, 0, 0.5],
+              scale:
+                status === "alerting"
+                  ? [0.7, 1.6, 0.7]
+                  : [0.7, 1.35, 0.7],
+            }}
+            transition={{
+              duration:
+                status === "alerting"
+                  ? 0.9
+                  : status === "processing"
+                    ? 1.1
+                    : 1.8,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="absolute inset-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+        )}
 
+        {/* Main indicator */}
         <motion.div
           animate={{
-            scale: status === "processing" ? [1, 0.85, 1] : status === "idle" ? 1 : [1, 1.08, 1],
-            boxShadow: `0 0 ${status === "alerting" ? 22 : 12}px ${color}`,
+            scale:
+              status === "processing"
+                ? [1, 0.85, 1]
+                : status === "idle"
+                  ? 1
+                  : [1, 1.08, 1],
+
+            boxShadow: `0 0 ${
+              status === "alerting" ? 24 : 12
+            }px ${color}`,
           }}
           transition={{
             duration: status === "processing" ? 0.7 : 2.2,
@@ -64,22 +82,37 @@ export function RiyaWidget({ status }: { status: RiyaStatus }) {
         />
       </div>
 
+      {/* Text */}
       <div className="flex flex-col leading-tight">
         <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500">
           RIYA
         </span>
+
         <AnimatePresence mode="wait">
-          <motion.span
+          <motion.div
             key={status}
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18 }}
-            className="text-sm font-semibold"
-            style={{ color: status === "idle" ? "var(--ink-300)" : color }}
+            className="flex flex-col"
           >
-            {STATUS_COPY[status]}
-          </motion.span>
+            <span
+              className="text-sm font-semibold"
+              style={{
+                color:
+                  status === "idle"
+                    ? "var(--ink-300)"
+                    : color,
+              }}
+            >
+              {STATUS_COPY[status]}
+            </span>
+
+            <span className="mt-0.5 text-[10px] text-ink-500">
+              {STATUS_DETAIL[status]}
+            </span>
+          </motion.div>
         </AnimatePresence>
       </div>
     </div>

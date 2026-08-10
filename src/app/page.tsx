@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useSessionPlayer } from "@/lib/use-session-player";
@@ -7,15 +8,33 @@ import { CaseSheetPanel } from "@/components/CaseSheetPanel";
 import { RiyaWidget } from "@/components/RiyaWidget";
 
 export default function Home() {
-  const { status, transcript, caseSheet, replay } = useSessionPlayer();
+  const {
+    status,
+    transcript,
+    caseSheet,
+    replay,
+  } = useSessionPlayer();
+
+  const isLive = status !== "idle";
 
   return (
-    <div className="bg-grain relative min-h-screen">
-      <SessionBar onReplay={replay} />
+    <div className="min-h-screen bg-background">
+      <SessionBar
+        onReplay={replay}
+        isLive={isLive}
+      />
 
       <main className="grid h-[calc(100vh-88px)] grid-cols-1 gap-5 px-8 pb-8 md:grid-cols-2">
-        <TranscriptPanel transcript={transcript} status={status} />
-        <CaseSheetPanel caseSheet={caseSheet} />
+       <TranscriptPanel
+  transcript={transcript}
+  status={status}
+  onStart={replay}
+/>
+
+       <CaseSheetPanel
+  caseSheet={caseSheet}
+    status={status}
+/>
       </main>
 
       <RiyaWidget status={status} />

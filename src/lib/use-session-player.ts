@@ -9,7 +9,10 @@ import {
   TranscriptEvent,
 } from "./session-script";
 
-export type CaseSheetState = Record<string, Record<string, FieldEvent & { revealedAt: number }>>;
+export type CaseSheetState = Record<
+  string,
+  Record<string, FieldEvent & { revealedAt: number }>
+>;
 
 export function useSessionPlayer() {
   const [status, setStatus] = useState<RiyaStatus>("idle");
@@ -19,7 +22,10 @@ export function useSessionPlayer() {
     demographics: {},
     actions: {},
   });
+
   const [runId, setRunId] = useState(0);
+  const [hasStarted, setHasStarted] = useState(false);
+
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clearTimers = useCallback(() => {
@@ -29,13 +35,27 @@ export function useSessionPlayer() {
 
   const replay = useCallback(() => {
     clearTimers();
+
     setTranscript([]);
-    setCaseSheet({ vitals: {}, demographics: {}, actions: {} });
+
+    setCaseSheet({
+      vitals: {},
+      demographics: {},
+      actions: {},
+    });
+
     setStatus("idle");
+
+    setHasStarted(true);
     setRunId((id) => id + 1);
   }, [clearTimers]);
 
   useEffect(() => {
+    // Don't start the demo automatically.
+    if (!hasStarted) {
+      return;
+    }
+
     SESSION_SCRIPT.forEach((event) => {
       const handle = setTimeout(() => {
         if (event.kind === "status") {
@@ -47,22 +67,26 @@ export function useSessionPlayer() {
             ...prev,
             [event.section]: {
               ...prev[event.section],
-              [event.key]: { ...event, revealedAt: Date.now() },
+              [event.key]: {
+                ...event,
+                revealedAt: Date.now(),
+              },
             },
           }));
         }
       }, event.t);
+
       timers.current.push(handle);
     });
 
-    const loopHandle = setTimeout(() => {
-      replay();
-    }, SESSION_DURATION_MS);
-    timers.current.push(loopHandle);
-
     return clearTimers;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runId]);
+  }, [runId, hasStarted, clearTimers]);
 
-  return { status, transcript, caseSheet, replay };
+  return {
+    status,
+    transcript,
+    caseSheet,
+    replay,
+    hasStarted,
+  };
 }
