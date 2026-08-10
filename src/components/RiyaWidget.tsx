@@ -18,103 +18,275 @@ const STATUS_COLOR: Record<RiyaStatus, string> = {
 };
 
 const STATUS_DETAIL: Record<RiyaStatus, string> = {
-  idle: "Ready",
-  listening: "Listening to conversation",
+  idle: "Ready for intake",
+  listening: "Capturing conversation",
   processing: "Structuring patient data",
   alerting: "Critical finding detected",
 };
 
-export function RiyaWidget({ status }: { status: RiyaStatus }) {
+const STATUS_LABEL: Record<RiyaStatus, string> = {
+  idle: "STANDBY",
+  listening: "ACTIVE",
+  processing: "ANALYZING",
+  alerting: "ATTENTION",
+};
+
+export function RiyaWidget({
+  status,
+}: {
+  status: RiyaStatus;
+}) {
   const color = STATUS_COLOR[status];
 
+  const isIdle = status === "idle";
+  const isAlert = status === "alerting";
+  const isProcessing = status === "processing";
+
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#101417]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
-      {/* RIYA indicator */}
-      <div className="relative flex h-8 w-8 items-center justify-center">
-        {/* Ambient rings */}
-        {status !== "idle" && (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 20, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{
+        duration: 0.35,
+        ease: "easeOut",
+      }}
+      className="fixed bottom-6 right-6 z-50 w-[250px] overflow-hidden rounded-2xl border border-white/10 bg-[#0c111a]/95 shadow-2xl backdrop-blur-xl"
+      style={{
+        boxShadow: isAlert
+          ? `0 0 35px rgba(255, 82, 82, 0.18)`
+          : `0 12px 40px rgba(0, 0, 0, 0.35)`,
+      }}
+    >
+      {/* Top status line */}
+      <div className="flex items-center justify-between border-b border-white/5 px-4 py-2.5">
+        <div className="flex items-center gap-2">
           <motion.span
-            key={`ring-${status}`}
-            initial={{ opacity: 0.55, scale: 0.6 }}
-            animate={{
-              opacity: [0.5, 0, 0.5],
-              scale:
-                status === "alerting"
-                  ? [0.7, 1.6, 0.7]
-                  : [0.7, 1.35, 0.7],
-            }}
+            animate={
+              isIdle
+                ? { opacity: 0.7 }
+                : { opacity: [0.45, 1, 0.45] }
+            }
             transition={{
-              duration:
-                status === "alerting"
-                  ? 0.9
-                  : status === "processing"
-                    ? 1.1
-                    : 1.8,
-              repeat: Infinity,
+              duration: isAlert ? 0.7 : 1.8,
+              repeat: isIdle ? 0 : Infinity,
               ease: "easeInOut",
             }}
-            className="absolute inset-0 rounded-full"
-            style={{ backgroundColor: color }}
+            className="h-1.5 w-1.5 rounded-full"
+            style={{
+              backgroundColor: color,
+            }}
           />
-        )}
 
-        {/* Main indicator */}
-        <motion.div
-          animate={{
-            scale:
-              status === "processing"
-                ? [1, 0.85, 1]
-                : status === "idle"
-                  ? 1
-                  : [1, 1.08, 1],
-
-            boxShadow: `0 0 ${
-              status === "alerting" ? 24 : 12
-            }px ${color}`,
-          }}
-          transition={{
-            duration: status === "processing" ? 0.7 : 2.2,
-            repeat: status === "idle" ? 0 : Infinity,
-            ease: "easeInOut",
-          }}
-          className="relative h-6 w-6 rounded-full"
-          style={{ backgroundColor: color }}
-        />
-      </div>
-
-      {/* Text */}
-      <div className="flex flex-col leading-tight">
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500">
-          RIYA
-        </span>
+          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-500">
+            RIYA AI
+          </span>
+        </div>
 
         <AnimatePresence mode="wait">
-          <motion.div
+          <motion.span
             key={status}
-            initial={{ opacity: 0, y: 4 }}
+            initial={{ opacity: 0, y: -3 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            exit={{ opacity: 0, y: 3 }}
             transition={{ duration: 0.18 }}
-            className="flex flex-col"
+            className="font-mono text-[9px] uppercase tracking-[0.12em]"
+            style={{
+              color,
+            }}
           >
-            <span
-              className="text-sm font-semibold"
-              style={{
-                color:
-                  status === "idle"
-                    ? "var(--ink-300)"
-                    : color,
-              }}
-            >
-              {STATUS_COPY[status]}
-            </span>
-
-            <span className="mt-0.5 text-[10px] text-ink-500">
-              {STATUS_DETAIL[status]}
-            </span>
-          </motion.div>
+            {STATUS_LABEL[status]}
+          </motion.span>
         </AnimatePresence>
       </div>
-    </div>
+
+      {/* Main content */}
+      <div className="flex items-center gap-4 px-4 py-4">
+        {/* Agent orb */}
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+          {/* Outer ambient ring */}
+          {!isIdle && (
+            <motion.div
+              key={`outer-${status}`}
+              initial={{
+                opacity: 0,
+                scale: 0.8,
+              }}
+              animate={{
+                opacity: [0.25, 0, 0.25],
+                scale: isAlert
+                  ? [0.9, 1.65, 0.9]
+                  : isProcessing
+                    ? [0.9, 1.35, 0.9]
+                    : [0.9, 1.25, 0.9],
+              }}
+              transition={{
+                duration: isAlert
+                  ? 0.8
+                  : isProcessing
+                    ? 1.1
+                    : 1.8,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }}
+              className="absolute inset-0 rounded-full"
+              style={{
+                backgroundColor: color,
+              }}
+            />
+          )}
+
+          {/* Inner ring */}
+          <motion.div
+            animate={
+              isIdle
+                ? {
+                    scale: 1,
+                  }
+                : isProcessing
+                  ? {
+                      scale: [1, 0.9, 1],
+                    }
+                  : {
+                      scale: [1, 1.07, 1],
+                    }
+            }
+            transition={{
+              duration: isProcessing ? 0.75 : 2,
+              repeat: isIdle ? 0 : Infinity,
+              ease: "easeInOut",
+            }}
+            className="relative flex h-10 w-10 items-center justify-center rounded-full border"
+            style={{
+              borderColor: `${color}55`,
+              backgroundColor: `${color}0D`,
+            }}
+          >
+            {/* Core */}
+            <motion.div
+              animate={{
+                scale:
+                  isAlert
+                    ? [1, 1.15, 1]
+                    : isProcessing
+                      ? [1, 0.8, 1]
+                      : isIdle
+                        ? 1
+                        : [1, 1.06, 1],
+              }}
+              transition={{
+                duration: isAlert
+                  ? 0.6
+                  : isProcessing
+                    ? 0.7
+                    : 1.8,
+                repeat: isIdle ? 0 : Infinity,
+                ease: "easeInOut",
+              }}
+              className="h-4 w-4 rounded-full"
+              style={{
+                backgroundColor: color,
+                boxShadow: `0 0 ${
+                  isAlert ? 18 : 10
+                }px ${color}`,
+              }}
+            />
+          </motion.div>
+        </div>
+
+        {/* Status information */}
+        <div className="min-w-0 flex-1">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={status}
+              initial={{
+                opacity: 0,
+                x: 6,
+              }}
+              animate={{
+                opacity: 1,
+                x: 0,
+              }}
+              exit={{
+                opacity: 0,
+                x: -6,
+              }}
+              transition={{
+                duration: 0.2,
+              }}
+            >
+              <div
+                className="text-sm font-semibold"
+                style={{
+                  color: isIdle
+                    ? "var(--ink-200)"
+                    : color,
+                }}
+              >
+                {STATUS_COPY[status]}
+              </div>
+
+              <div className="mt-1 truncate text-[10px] leading-relaxed text-ink-500">
+                {STATUS_DETAIL[status]}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Activity indicator */}
+      {!isIdle && (
+        <div className="px-4 pb-3">
+          <div className="h-1 overflow-hidden rounded-full bg-white/5">
+            <motion.div
+              animate={{
+                x: ["-100%", "100%"],
+              }}
+              transition={{
+                duration: isAlert
+                  ? 0.9
+                  : isProcessing
+                    ? 1.3
+                    : 2,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }}
+              className="h-full w-1/3 rounded-full"
+              style={{
+                backgroundColor: color,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Alert footer */}
+      {isAlert && (
+        <motion.div
+          initial={{
+            opacity: 0,
+            height: 0,
+          }}
+          animate={{
+            opacity: 1,
+            height: "auto",
+          }}
+          className="border-t border-red-400/10 bg-red-400/[0.04] px-4 py-2.5"
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{
+                backgroundColor: color,
+              }}
+            />
+
+            <span className="text-[10px] font-medium text-ink-300">
+              Review flagged finding
+            </span>
+          </div>
+        </motion.div>
+      )}
+    </motion.div>
   );
 }

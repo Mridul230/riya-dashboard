@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useEffect, useRef } from "react";
 import {
   FieldEvent,
   RiyaStatus,
@@ -14,19 +15,134 @@ const SEVERITY_COLOR: Record<VitalSeverity, string> = {
   critical: "var(--vital-critical)",
 };
 
+function ActionField({
+  field,
+}: {
+  field: FieldEvent & { revealedAt: number };
+}) {
+  const value = field.value.toLowerCase();
+
+  const isPending = value.includes("pending");
+  const isStat = value.includes("stat");
+  const isProgress = value.includes("progress");
+  const isSent = value.includes("sent");
+
+  const statusColor = isStat
+    ? "var(--vital-critical)"
+    : isPending
+      ? "var(--vital-caution)"
+      : isSent
+        ? "var(--vital-normal)"
+        : "var(--ink-300)";
+
+  const statusLabel = isPending
+    ? "PENDING"
+    : isProgress
+      ? "IN PROGRESS"
+      : isSent
+        ? "SENT"
+        : "READY";
+
+  const subtitle = isStat
+    ? "Priority action · immediate attention"
+    : isPending
+      ? "Awaiting completion"
+      : isProgress
+        ? "Currently being handled"
+        : isSent
+          ? "Notification delivered"
+          : "Action item";
+
+  return (
+    <motion.div
+      initial={{
+        opacity: 0,
+        x: -8,
+      }}
+      animate={{
+        opacity: 1,
+        x: 0,
+      }}
+      transition={{
+        duration: 0.45,
+        ease: "easeOut",
+      }}
+      className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] transition-colors hover:bg-white/[0.045]"
+    >
+      {/* Status accent */}
+      <div
+        className="absolute left-0 top-0 h-full w-[3px]"
+        style={{
+          backgroundColor: statusColor,
+        }}
+      />
+
+      <div className="flex items-center gap-4 px-4 py-3.5">
+        {/* Icon */}
+        <div
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+          style={{
+            borderColor: `${statusColor}40`,
+            backgroundColor: `${statusColor}0D`,
+          }}
+        >
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{
+              backgroundColor: statusColor,
+              boxShadow: isStat
+                ? `0 0 10px ${statusColor}`
+                : "none",
+            }}
+          />
+        </div>
+
+        {/* Action information */}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-ink-100">
+            {field.label}
+          </div>
+
+          <div className="mt-0.5 truncate text-[11px] text-ink-500">
+            {subtitle}
+          </div>
+        </div>
+
+        {/* Status */}
+        <div
+          className="shrink-0 rounded-md border px-2 py-1 font-mono text-[9px] font-medium tracking-[0.08em]"
+          style={{
+            color: statusColor,
+            borderColor: `${statusColor}45`,
+            backgroundColor: `${statusColor}0D`,
+          }}
+        >
+          {statusLabel}
+        </div>
+      </div>
+
+      {/* Original value */}
+      <div className="border-t border-white/5 px-4 py-2">
+        <span className="font-mono text-[11px] text-ink-500">
+          {field.value}
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
 function Field({
   field,
   section,
 }: {
   field: FieldEvent & { revealedAt: number };
-  section: "vitals" | "demographics" | "actions";
+  section: "vitals" | "demographics";
 }) {
   const color = field.severity
     ? SEVERITY_COLOR[field.severity]
     : "var(--ink-100)";
 
   const isCritical = field.severity === "critical";
-  const isAction = section === "actions";
 
   return (
     <motion.div
@@ -35,58 +151,26 @@ function Field({
         y: 8,
         backgroundColor: isCritical
           ? "rgba(255, 82, 82, 0.22)"
-          : isAction
-            ? "rgba(69, 214, 196, 0.12)"
-            : "rgba(69, 214, 196, 0.18)",
+          : "rgba(69, 214, 196, 0.18)",
       }}
       animate={{
         opacity: 1,
         y: 0,
-        backgroundColor: isAction
-          ? "rgba(69, 214, 196, 0.045)"
-          : "rgba(69, 214, 196, 0)",
+        backgroundColor: "rgba(69, 214, 196, 0)",
       }}
       transition={{
         duration: 0.9,
         ease: "easeOut",
       }}
-      className={`flex items-center justify-between rounded-lg border px-3 py-2.5 ${
-        isAction
-          ? "border-white/10 bg-white/[0.02]"
-          : "border-transparent"
-      }`}
+      className="flex items-center justify-between rounded-lg border border-transparent px-3 py-2.5"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        {isAction && (
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{
-              backgroundColor:
-                field.value.toLowerCase().includes("pending")
-                  ? "var(--vital-caution)"
-                  : field.value.toLowerCase().includes("stat")
-                    ? "var(--vital-critical)"
-                    : "var(--vital-normal)",
-            }}
-          />
-        )}
-
-        <span className="truncate text-sm text-ink-100">
-          {field.label}
-        </span>
-      </div>
+      <span className="truncate text-sm text-ink-100">
+        {field.label}
+      </span>
 
       <span
         className="ml-4 shrink-0 font-mono text-[13px] font-medium"
-        style={{
-          color: isAction
-            ? field.value.toLowerCase().includes("pending")
-              ? "var(--vital-caution)"
-              : field.value.toLowerCase().includes("stat")
-                ? "var(--vital-critical)"
-                : "var(--ink-300)"
-            : color,
-        }}
+        style={{ color }}
       >
         {field.value}
       </span>
@@ -103,11 +187,11 @@ function Section({
   title: string;
   fields: (FieldEvent & { revealedAt: number })[];
   emptyLabel: string;
-  section: "vitals" | "demographics" | "actions";
+  section: "demographics";
 }) {
   return (
     <section>
-      <div className="mb-2 px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
+      <div className="mb-2 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
         {title}
       </div>
 
@@ -118,10 +202,10 @@ function Section({
           </p>
         )}
 
-        {fields.map((f) => (
+        {fields.map((field) => (
           <Field
-            key={`${f.key}-${f.revealedAt}`}
-            field={f}
+            key={`${field.key}-${field.revealedAt}`}
+            field={field}
             section={section}
           />
         ))}
@@ -138,47 +222,211 @@ export function CaseSheetPanel({
   status: RiyaStatus;
 }) {
   const vitals = Object.values(caseSheet.vitals ?? {});
-  const demographics = Object.values(caseSheet.demographics ?? {});
+  const demographics = Object.values(
+    caseSheet.demographics ?? {},
+  );
   const actions = Object.values(caseSheet.actions ?? {});
 
   const isLive = status !== "idle";
 
+  const patientName =
+    caseSheet.demographics?.name?.value ?? "Patient";
+
+  const patientAge =
+    caseSheet.demographics?.age?.value ?? "";
+
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (status === "listening") {
+      contentRef.current?.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    }
+  }, [status]);
+
   return (
     <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.025]">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink-100">
-            Live Case Sheet
-          </h2>
+      {/* Header */}
+      <div className="border-b border-white/10">
+        <div className="flex items-center justify-between px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-ink-100">
+              Live Case Sheet
+            </h2>
 
-          <p className="mt-1 text-xs text-ink-500">
-            Auto-filled from the conversation
-          </p>
+            <p className="mt-1 text-xs text-ink-500">
+              Auto-filled from the conversation
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isLive
+                  ? "animate-pulse bg-listening"
+                  : "bg-ink-500"
+              }`}
+            />
+
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500">
+              {isLive ? "Live" : "Ready"}
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              isLive
-                ? "animate-pulse bg-listening"
-                : "bg-ink-500"
-            }`}
-          />
+        {/* Patient Summary */}
+        {demographics.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="border-t border-white/5 px-5 py-4"
+          >
+            <div className="flex items-center gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="h-5 w-5 text-ink-400"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <circle cx="12" cy="8" r="3.5" />
+                  <path
+                    d="M5 20c.8-3.6 3.2-5.5 7-5.5s6.2 1.9 7 5.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
 
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500">
-            {isLive ? "Live" : "Ready"}
-          </span>
-        </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-semibold text-ink-100">
+                    {patientName}
+                  </h3>
+
+                  <span
+                    className="rounded-md border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em]"
+                    style={{
+                      borderColor:
+                        "rgba(255, 184, 77, 0.3)",
+                      backgroundColor:
+                        "rgba(255, 184, 77, 0.08)",
+                      color: "var(--vital-caution)",
+                    }}
+                  >
+                    Level 2 Triage
+                  </span>
+                </div>
+
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-ink-500">
+                  <span>DEMO PATIENT</span>
+
+                  {patientAge && (
+                    <span>{patientAge} years</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
       </div>
 
-      <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-5 py-5">
-        <Section
-          title="Vitals"
-          fields={vitals}
-          emptyLabel="Reading vitals…"
-          section="vitals"
-        />
+      {/* Content */}
+      <div
+        ref={contentRef}
+        className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-5 py-5"
+      >
+        {/* Vitals */}
+        <section>
+          <div className="mb-3 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
+            Vitals
+          </div>
 
+          {vitals.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-ink-500">
+              Reading vitals…
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+              {vitals.map((field) => {
+                const severity = field.severity ?? "normal";
+                const color = SEVERITY_COLOR[severity];
+
+                const severityLabel = {
+                  normal: "Normal",
+                  caution: "Elevated",
+                  critical: "Critical",
+                }[severity];
+
+                return (
+                  <motion.div
+                    key={`${field.key}-${field.revealedAt}`}
+                    initial={{
+                      opacity: 0,
+                      y: 8,
+                      scale: 0.98,
+                    }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                    }}
+                    transition={{
+                      duration: 0.5,
+                      ease: "easeOut",
+                    }}
+                    className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] p-4"
+                  >
+                    <div
+                      className="absolute left-0 top-0 h-full w-[2px]"
+                      style={{
+                        backgroundColor: color,
+                      }}
+                    />
+
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500">
+                        {field.label}
+                      </span>
+
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: color,
+                        }}
+                      />
+                    </div>
+
+                    <div className="mt-3">
+                      <span
+                        className="font-mono text-xl font-medium tracking-tight"
+                        style={{
+                          color,
+                        }}
+                      >
+                        {field.value}
+                      </span>
+                    </div>
+
+                    <div
+                      className="mt-2 text-[11px]"
+                      style={{
+                        color,
+                      }}
+                    >
+                      {severityLabel}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Demographics */}
         <Section
           title="Demographics"
           fields={demographics}
@@ -186,12 +434,27 @@ export function CaseSheetPanel({
           section="demographics"
         />
 
-        <Section
-          title="Action Items"
-          fields={actions}
-          emptyLabel="No actions yet"
-          section="actions"
-        />
+        {/* Action Items */}
+        <section>
+          <div className="mb-2 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
+            Action Items
+          </div>
+
+          {actions.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-ink-500">
+              No actions yet
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {actions.map((field) => (
+                <ActionField
+                  key={`${field.key}-${field.revealedAt}`}
+                  field={field}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );
