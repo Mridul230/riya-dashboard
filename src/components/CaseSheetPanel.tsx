@@ -15,6 +15,10 @@ const SEVERITY_COLOR: Record<VitalSeverity, string> = {
   critical: "var(--vital-critical)",
 };
 
+/* =========================================================
+   ACTION FIELD
+========================================================= */
+
 function ActionField({
   field,
 }: {
@@ -131,12 +135,14 @@ function ActionField({
   );
 }
 
+/* =========================================================
+   DEMOGRAPHIC FIELD
+========================================================= */
+
 function Field({
   field,
-  section,
 }: {
   field: FieldEvent & { revealedAt: number };
-  section: "vitals" | "demographics";
 }) {
   const color = field.severity
     ? SEVERITY_COLOR[field.severity]
@@ -151,7 +157,7 @@ function Field({
         y: 8,
         backgroundColor: isCritical
           ? "rgba(255, 82, 82, 0.22)"
-          : "rgba(69, 214, 196, 0.18)",
+          : "rgba(69, 214, 196, 0.12)",
       }}
       animate={{
         opacity: 1,
@@ -159,10 +165,10 @@ function Field({
         backgroundColor: "rgba(69, 214, 196, 0)",
       }}
       transition={{
-        duration: 0.9,
+        duration: 0.7,
         ease: "easeOut",
       }}
-      className="flex items-center justify-between rounded-lg border border-transparent px-3 py-2.5"
+      className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.015] px-3 py-2.5"
     >
       <span className="truncate text-sm text-ink-100">
         {field.label}
@@ -170,7 +176,9 @@ function Field({
 
       <span
         className="ml-4 shrink-0 font-mono text-[13px] font-medium"
-        style={{ color }}
+        style={{
+          color,
+        }}
       >
         {field.value}
       </span>
@@ -178,16 +186,18 @@ function Field({
   );
 }
 
+/* =========================================================
+   SECTION
+========================================================= */
+
 function Section({
   title,
   fields,
   emptyLabel,
-  section,
 }: {
   title: string;
   fields: (FieldEvent & { revealedAt: number })[];
   emptyLabel: string;
-  section: "demographics";
 }) {
   return (
     <section>
@@ -206,13 +216,16 @@ function Section({
           <Field
             key={`${field.key}-${field.revealedAt}`}
             field={field}
-            section={section}
           />
         ))}
       </div>
     </section>
   );
 }
+
+/* =========================================================
+   CASE SHEET PANEL
+========================================================= */
 
 export function CaseSheetPanel({
   caseSheet,
@@ -222,10 +235,14 @@ export function CaseSheetPanel({
   status: RiyaStatus;
 }) {
   const vitals = Object.values(caseSheet.vitals ?? {});
+
   const demographics = Object.values(
     caseSheet.demographics ?? {},
   );
-  const actions = Object.values(caseSheet.actions ?? {});
+
+  const actions = Object.values(
+    caseSheet.actions ?? {},
+  );
 
   const isLive = status !== "idle";
 
@@ -235,21 +252,143 @@ export function CaseSheetPanel({
   const patientAge =
     caseSheet.demographics?.age?.value ?? "";
 
-  const contentRef = useRef<HTMLDivElement | null>(null);
+  /* =======================================================
+     AUTO SCROLL REFERENCES
+  ======================================================= */
+
+  const lowerContentRef =
+    useRef<HTMLDivElement | null>(null);
+
+  const autoScrollingRef =
+    useRef(false);
+
+  const userScrolledUpRef =
+    useRef(false);
+
+  /* =======================================================
+     RESET AUTO SCROLL WHEN NEW DEMO STARTS
+  ======================================================= */
 
   useEffect(() => {
     if (status === "listening") {
-      contentRef.current?.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+      userScrolledUpRef.current = false;
+
+      const container =
+        lowerContentRef.current;
+
+      if (container) {
+        container.scrollTo({
+          top: 0,
+          behavior: "auto",
+        });
+      }
     }
   }, [status]);
 
+  /* =======================================================
+     AUTOMATICALLY FOLLOW NEW CASE-SHEET DATA
+     
+     This runs whenever the number of fields changes.
+  ======================================================= */
+
+  useEffect(() => {
+    if (status === "idle") {
+      return;
+    }
+
+    if (userScrolledUpRef.current) {
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      const container =
+        lowerContentRef.current;
+
+      if (!container) {
+        return;
+      }
+
+      /*
+       * Only scroll if there is actually
+       * something below the visible area.
+       */
+      const distanceFromBottom =
+        container.scrollHeight -
+        container.scrollTop -
+        container.clientHeight;
+
+      if (distanceFromBottom <= 20) {
+        return;
+      }
+
+      autoScrollingRef.current = true;
+
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: "smooth",
+      });
+
+      window.setTimeout(() => {
+        autoScrollingRef.current = false;
+      }, 700);
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [
+    status,
+    vitals.length,
+    demographics.length,
+    actions.length,
+  ]);
+
+  /* =======================================================
+     DETECT MANUAL USER SCROLL
+  ======================================================= */
+
+  const handleLowerScroll = () => {
+    if (autoScrollingRef.current) {
+      return;
+    }
+
+    const container =
+      lowerContentRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    const distanceFromBottom =
+      container.scrollHeight -
+      container.scrollTop -
+      container.clientHeight;
+
+    /*
+     * If recruiter scrolls upward,
+     * pause automatic scrolling.
+     */
+    if (distanceFromBottom > 80) {
+      userScrolledUpRef.current = true;
+    }
+
+    /*
+     * If recruiter reaches the bottom again,
+     * allow automatic scrolling to resume.
+     */
+    else {
+      userScrolledUpRef.current = false;
+    }
+  };
+
   return (
     <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.025]">
-      {/* Header */}
-      <div className="border-b border-white/10">
+
+      {/* ===================================================
+          HEADER
+      =================================================== */}
+
+      <div className="shrink-0 border-b border-white/10">
         <div className="flex items-center justify-between px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-ink-100">
@@ -276,15 +415,28 @@ export function CaseSheetPanel({
           </div>
         </div>
 
-        {/* Patient Summary */}
+        {/* =================================================
+            PATIENT SUMMARY
+        ================================================= */}
+
         {demographics.length > 0 && (
           <motion.div
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+            initial={{
+              opacity: 0,
+              y: 6,
+            }}
+            animate={{
+              opacity: 1,
+              y: 0,
+            }}
+            transition={{
+              duration: 0.4,
+            }}
             className="border-t border-white/5 px-5 py-4"
           >
             <div className="flex items-center gap-4">
+
+              {/* Patient icon */}
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
                 <svg
                   viewBox="0 0 24 24"
@@ -293,7 +445,12 @@ export function CaseSheetPanel({
                   stroke="currentColor"
                   strokeWidth="1.5"
                 >
-                  <circle cx="12" cy="8" r="3.5" />
+                  <circle
+                    cx="12"
+                    cy="8"
+                    r="3.5"
+                  />
+
                   <path
                     d="M5 20c.8-3.6 3.2-5.5 7-5.5s6.2 1.9 7 5.5"
                     strokeLinecap="round"
@@ -314,7 +471,8 @@ export function CaseSheetPanel({
                         "rgba(255, 184, 77, 0.3)",
                       backgroundColor:
                         "rgba(255, 184, 77, 0.08)",
-                      color: "var(--vital-caution)",
+                      color:
+                        "var(--vital-caution)",
                     }}
                   >
                     Level 2 Triage
@@ -322,10 +480,14 @@ export function CaseSheetPanel({
                 </div>
 
                 <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-ink-500">
-                  <span>DEMO PATIENT</span>
+                  <span>
+                    DEMO PATIENT
+                  </span>
 
                   {patientAge && (
-                    <span>{patientAge} years</span>
+                    <span>
+                      {patientAge} years
+                    </span>
                   )}
                 </div>
               </div>
@@ -334,12 +496,13 @@ export function CaseSheetPanel({
         )}
       </div>
 
-      {/* Content */}
-      <div
-        ref={contentRef}
-        className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-5 py-5"
-      >
-        {/* Vitals */}
+      {/* ===================================================
+          FIXED VITALS
+          
+          These NEVER scroll away.
+      =================================================== */}
+
+      <div className="shrink-0 border-b border-white/10 px-5 py-5">
         <section>
           <div className="mb-3 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
             Vitals
@@ -352,8 +515,11 @@ export function CaseSheetPanel({
           ) : (
             <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
               {vitals.map((field) => {
-                const severity = field.severity ?? "normal";
-                const color = SEVERITY_COLOR[severity];
+                const severity =
+                  field.severity ?? "normal";
+
+                const color =
+                  SEVERITY_COLOR[severity];
 
                 const severityLabel = {
                   normal: "Normal",
@@ -395,7 +561,8 @@ export function CaseSheetPanel({
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"
                         style={{
-                          backgroundColor: color,
+                          backgroundColor:
+                            color,
                         }}
                       />
                     </div>
@@ -425,36 +592,57 @@ export function CaseSheetPanel({
             </div>
           )}
         </section>
+      </div>
 
-        {/* Demographics */}
-        <Section
-          title="Demographics"
-          fields={demographics}
-          emptyLabel="No details captured yet"
-          section="demographics"
-        />
+      {/* ===================================================
+          AUTO-SCROLLING LOWER CONTENT
+          
+          Only this section scrolls.
+      =================================================== */}
 
-        {/* Action Items */}
-        <section>
-          <div className="mb-2 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
-            Action Items
-          </div>
+      <div
+        ref={lowerContentRef}
+        onScroll={handleLowerScroll}
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-5 py-5"
+      >
+        <div className="space-y-6">
 
-          {actions.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-ink-500">
-              No actions yet
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {actions.map((field) => (
-                <ActionField
-                  key={`${field.key}-${field.revealedAt}`}
-                  field={field}
-                />
-              ))}
+          {/* =================================================
+              DEMOGRAPHICS
+          ================================================= */}
+
+          <Section
+            title="Demographics"
+            fields={demographics}
+            emptyLabel="No details captured yet"
+          />
+
+          {/* =================================================
+              ACTION ITEMS
+          ================================================= */}
+
+          <section>
+            <div className="mb-2 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500">
+              Action Items
             </div>
-          )}
-        </section>
+
+            {actions.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-ink-500">
+                No actions yet
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {actions.map((field) => (
+                  <ActionField
+                    key={`${field.key}-${field.revealedAt}`}
+                    field={field}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+        </div>
       </div>
     </section>
   );
