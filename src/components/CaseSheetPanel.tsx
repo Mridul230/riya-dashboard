@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef } from "react";
 import {
   FieldEvent,
@@ -57,21 +57,22 @@ function ActionField({
           ? "Notification delivered"
           : "Action item";
 
+  // Determine if RIYA is currently alerting via global dataset (injected by RiyaWidget)
+  const isRiyaAlerting = typeof document !== "undefined" && document.documentElement.dataset.riyaState === "alerting";
+  const reduceMotion = useReducedMotion();
+
   return (
     <motion.div
-      initial={{
-        opacity: 0,
-        x: -8,
-      }}
-      animate={{
-        opacity: 1,
-        x: 0,
-      }}
-      transition={{
-        duration: 0.45,
-        ease: "easeOut",
-      }}
-      className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] transition-colors hover:bg-white/[0.045]"
+      layout
+      initial={reduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -8 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.45, ease: "easeOut" }}
+      className={
+        "group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] transition-colors hover:bg-white/[0.045] " +
+        (isRiyaAlerting && field.label.toLowerCase().includes("ecg") ? "ring-2 ring-red-500/30" : "")
+      }
+      role="listitem"
+      aria-live="polite"
     >
       {/* Status accent */}
       <div
@@ -103,12 +104,16 @@ function ActionField({
 
         {/* Action information */}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-ink-100">
+          <div className="truncate text-sm font-medium hdr-md">
             {field.label}
           </div>
 
-          <div className="mt-0.5 truncate text-[11px] text-ink-500">
-            {subtitle}
+          <div className="mt-0.5 flex items-center gap-3">
+            <div className={"chip " + (isStat ? "chip-critical" : isPending ? "chip-warning" : isSent ? "chip-success" : "chip-info") } aria-hidden>
+              <span className="font-mono text-[11px]">{statusLabel}</span>
+            </div>
+
+            <div className="truncate text-[11px] text-ink-500">{subtitle}</div>
           </div>
         </div>
 
@@ -120,6 +125,7 @@ function ActionField({
             borderColor: `${statusColor}45`,
             backgroundColor: `${statusColor}0D`,
           }}
+          aria-label={`Action status: ${statusLabel}`}
         >
           {statusLabel}
         </div>
@@ -144,6 +150,7 @@ function Field({
 }: {
   field: FieldEvent & { revealedAt: number };
 }) {
+  const reduceMotion = useReducedMotion();
   const color = field.severity
     ? SEVERITY_COLOR[field.severity]
     : "var(--ink-100)";
@@ -164,10 +171,7 @@ function Field({
         y: 0,
         backgroundColor: "rgba(69, 214, 196, 0)",
       }}
-      transition={{
-        duration: 0.7,
-        ease: "easeOut",
-      }}
+      transition={{ duration: reduceMotion ? 0 : 0.7, ease: "easeOut" }}
       className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.015] px-3 py-2.5"
     >
       <span className="truncate text-sm text-ink-100">
@@ -545,6 +549,8 @@ export function CaseSheetPanel({
                       ease: "easeOut",
                     }}
                     className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] p-4"
+                    role="status"
+                    aria-live={field.severity === "critical" ? "assertive" : "polite"}
                   >
                     <div
                       className="absolute left-0 top-0 h-full w-[2px]"
@@ -561,8 +567,7 @@ export function CaseSheetPanel({
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"
                         style={{
-                          backgroundColor:
-                            color,
+                          backgroundColor: color,
                         }}
                       />
                     </div>
@@ -586,6 +591,21 @@ export function CaseSheetPanel({
                     >
                       {severityLabel}
                     </div>
+
+                    {/* brief pulse for critical values when revealed */}
+                    {field.severity === "critical" && (
+                      <motion.span
+                        key={`pulse-${field.key}-${field.revealedAt}`}
+                        initial={{ opacity: 0.65, scale: 1 }}
+                        animate={{ opacity: [0.65, 0.1, 0.65], scale: [1, 1.06, 1] }}
+                        transition={{ duration: 0.9, ease: "easeInOut" }}
+                        className="absolute inset-0 rounded-xl"
+                        style={{
+                          boxShadow: `0 0 18px ${color}55`,
+                          border: `1px solid ${color}22`,
+                        }}
+                      />
+                    )}
                   </motion.div>
                 );
               })}
@@ -632,11 +652,15 @@ export function CaseSheetPanel({
               </p>
             ) : (
               <div className="space-y-2">
-                {actions.map((field) => (
-                  <ActionField
-                    key={`${field.key}-${field.revealedAt}`}
-                    field={field}
-                  />
+                {actions.map((field, idx) => (
+                  <div key={`${field.key}-${field.revealedAt}`} className="relative">
+                    <div className="absolute left-3 top-3 font-mono text-[11px] text-ink-500">{(idx + 1).toString().padStart(2, '0')}</div>
+                    <div className="pl-8">
+                      <ActionField
+                        field={field}
+                      />
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

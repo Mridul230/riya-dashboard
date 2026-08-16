@@ -88,5 +88,6 @@ export function useSessionPlayer() {
     caseSheet,
     replay,
     hasStarted,
+    runId,
   };
 }

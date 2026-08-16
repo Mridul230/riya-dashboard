@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   RiyaStatus,
   Speaker,
@@ -36,7 +36,26 @@ export function TranscriptPanel({
   status: RiyaStatus;
   onStart: () => void;
 }) {
+  const formatTime = (ms: number) => {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60)
+      .toString()
+      .padStart(2, "0");
+    const sec = Math.floor(s % 60)
+      .toString()
+      .padStart(2, "0");
+
+    return h > 0 ? `${h}:${m}:${sec}` : `${m}:${sec}`;
+  };
+  const STATUS_BADGE: Record<RiyaStatus, { label: string; color: string }> = {
+    idle: { label: "READY", color: "var(--riya-idle)" },
+    listening: { label: "LISTENING", color: "var(--riya-listening)" },
+    processing: { label: "PROCESSING", color: "var(--riya-processing)" },
+    alerting: { label: "ALERT", color: "var(--riya-alert)" },
+  };
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
 
   /*
    * Automatically follow new transcript messages.
@@ -62,33 +81,26 @@ export function TranscriptPanel({
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-ink-100">
-                Ambient Listener
-              </h2>
+              <h2 className="text-sm font-semibold text-ink-100">AMBIENT LISTENER</h2>
 
-              {status !== "idle" && (
-                <motion.span
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-full border border-listening/20 bg-listening/5 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-listening"
-                >
-                  Live
-                </motion.span>
-              )}
+              <motion.span
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="rounded-md px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]"
+                style={{
+                  backgroundColor: `${STATUS_BADGE[status].color}10`,
+                  color: STATUS_BADGE[status].color,
+                  border: `1px solid ${STATUS_BADGE[status].color}22`,
+                }}
+              >
+                {STATUS_BADGE[status].label}
+              </motion.span>
             </div>
 
-            <p className="mt-1 text-xs text-ink-500">
-              Live transcript · session-only, no login
-            </p>
+            <p className="mt-1 text-xs text-ink-500">Live transcript · session-only, no login</p>
           </div>
 
-          <Waveform
-            active={
-              status === "listening" ||
-              status === "alerting"
-            }
-            color="var(--riya-listening)"
-          />
+          <Waveform active={status === "listening" || status === "alerting"} color="var(--riya-listening)" />
         </div>
       </div>
 
@@ -98,6 +110,9 @@ export function TranscriptPanel({
 
       <div
         ref={scrollRef}
+        role="log"
+        aria-live={status === "idle" ? "off" : "polite"}
+        aria-label="Live transcript"
         className="scrollbar-thin flex-1 overflow-y-auto px-5 py-5"
       >
         <AnimatePresence initial={false}>
@@ -109,23 +124,19 @@ export function TranscriptPanel({
             return (
               <motion.div
                 key={line.id}
-                initial={{
-                  opacity: 0,
-                  y: 12,
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                }}
-                transition={{
-                  duration: 0.35,
-                  ease: "easeOut",
-                }}
+                  initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: reduceMotion ? 0 : 0.35,
+                    ease: "easeOut",
+                  }}
                 className={`mb-5 flex ${
                   isPatient
                     ? "justify-end"
                     : "justify-start"
                 }`}
+                role="article"
+                aria-label={`${SPEAKER_LABEL[line.speaker]} message`}
               >
                 <div
                   className={`max-w-[88%] ${
@@ -134,29 +145,17 @@ export function TranscriptPanel({
                       : "items-start"
                   } flex flex-col`}
                 >
-                  {/* Speaker metadata */}
-                  <div
-                    className={`mb-1.5 flex items-center gap-2 ${
-                      isPatient
-                        ? "flex-row-reverse"
-                        : ""
-                    }`}
-                  >
-                    <span
-                      className="font-mono text-[10px] font-medium uppercase tracking-[0.14em]"
-                      style={{
-                        color:
-                          SPEAKER_COLOR[line.speaker],
-                      }}
-                    >
+                  {/* Speaker metadata with timestamp */}
+                  <div className={`mb-1.5 flex items-center gap-2 ${isPatient ? "flex-row-reverse" : ""}`}>
+                    <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em]" style={{ color: SPEAKER_COLOR[line.speaker] }}>
                       {SPEAKER_LABEL[line.speaker]}
                     </span>
 
                     <span className="h-1 w-1 rounded-full bg-white/10" />
 
-                    <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-600">
-                      {SPEAKER_META[line.speaker]}
-                    </span>
+                    <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-600">{SPEAKER_META[line.speaker]}</span>
+
+                    <span className={`ml-2 font-mono text-[10px] text-ink-600 ${isPatient ? "mr-0" : "ml-2"}`}>{formatTime(line.t)}</span>
                   </div>
 
                   {/* Message */}
@@ -201,12 +200,8 @@ export function TranscriptPanel({
                   {isLatest &&
                     status !== "idle" && (
                       <motion.div
-                        initial={{
-                          opacity: 0,
-                        }}
-                        animate={{
-                          opacity: 1,
-                        }}
+                        initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
                         className={`mt-1.5 flex items-center gap-1.5 ${
                           isPatient
                             ? "justify-end"
@@ -214,10 +209,8 @@ export function TranscriptPanel({
                         }`}
                       >
                         <motion.span
-                          animate={{
-                            opacity: [0.35, 1, 0.35],
-                          }}
-                          transition={{
+                          animate={reduceMotion ? { opacity: 1 } : { opacity: [0.35, 1, 0.35] }}
+                          transition={reduceMotion ? { duration: 0 } : {
                             duration: 1.5,
                             repeat: Infinity,
                             ease: "easeInOut",

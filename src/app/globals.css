@@ -107,3 +107,102 @@ body {
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Clinical command center layout helpers */
+.clinical-main {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .clinical-main {
+    grid-template-columns: 45% 55%;
+    gap: 1.25rem;
+  }
+}
+
+/* Small safe-area for the RIYA dock so it never covers key controls */
+.riya-dock-safe-area {
+  padding-bottom: 88px; /* leave space for dock */
+}
+
+/* Panel header & subtle divider */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Tiny utility for emphasis badges */
+.emph-badge {
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+/* Clinical typography */
+.hdr-lg {
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--color-ink-100);
+}
+
+.hdr-md {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink-100);
+}
+
+.muted {
+  color: var(--color-ink-300);
+}
+
+/* Status chips for actions */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chip-critical {
+  background: rgba(243,85,92,0.06);
+  color: var(--riya-alert);
+  border: 1px solid rgba(243,85,92,0.12);
+}
+
+.chip-warning {
+  background: rgba(242,184,75,0.06);
+  color: var(--vital-caution);
+  border: 1px solid rgba(242,184,75,0.12);
+}
+
+.chip-success {
+  background: rgba(69,214,196,0.06);
+  color: var(--vital-normal);
+  border: 1px solid rgba(69,214,196,0.12);
+}
+
+.chip-info {
+  background: rgba(155,140,242,0.06);
+  color: var(--riya-processing);
+  border: 1px solid rgba(155,140,242,0.12);
+}
+
+/* Ensure Riya dock doesn't occlude content on narrow screens */
+@media (max-width: 640px) {
+  .fixed.bottom-6.right-6 {
+    right: 12px !important;
+    bottom: 12px !important;
+    width: calc(100% - 24px) !important;
+    max-width: 420px !important;
+  }
+}
